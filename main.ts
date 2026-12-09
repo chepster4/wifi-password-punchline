@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
@@ -21,9 +21,13 @@ function main(): void {
   }
 
   // The VM umask (0007) would leave files unreadable to the grader's
-  // other user, so set permissions explicitly after creating them.
-  mkdirSync(outputDir, { recursive: true, mode: 0o755 });
-  chmodSync(outputDir, 0o755);
+  // other user, so set permissions explicitly on what this program owns.
+  // Never chmod /output itself: in the grader it is a mount point owned
+  // by root, and chmod on it fails with EPERM (exit 1). Only chmod the
+  // directory when this program just created it.
+  const createdOutput = !existsSync(outputDir);
+  mkdirSync(outputDir, { recursive: true });
+  if (createdOutput) chmodSync(outputDir, 0o755);
   writeFileSync(outputFile, line + "\n", "utf8");
   chmodSync(outputFile, 0o644);
 }
